@@ -1,6 +1,6 @@
 from django import forms as f
 from django.contrib.auth.password_validation import validate_password
-from .models import User
+from .models import Task,User
 
 class Login(f.Form):
     email=f.EmailField(label='Электронная почта',max_length=254)
@@ -16,3 +16,12 @@ class Registration(Login):
         if User.objects.filter(email=email).exists():
             raise f.ValidationError('Этот адрес уже зарегистрирован.')
         return email
+
+def day():
+    return f.DateInput(format='%Y-%m-%d',attrs={'type':'date'})
+
+class TaskForm(f.ModelForm):
+    class Meta:
+        model=Task
+        fields=['title','description','due_date','status']
+        widgets={'due_date':day()}
