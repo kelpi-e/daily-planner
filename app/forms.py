@@ -1,6 +1,6 @@
 from django import forms as f
 from django.contrib.auth.password_validation import validate_password
-from .models import Task,User
+from .models import Task,Event,Note,User
 
 class Login(f.Form):
     email=f.EmailField(label='Электронная почта',max_length=254)
@@ -20,8 +20,35 @@ class Registration(Login):
 def day():
     return f.DateInput(format='%Y-%m-%d',attrs={'type':'date'})
 
+def clock():
+    return f.DateTimeInput(format='%Y-%m-%dT%H:%M:%S',attrs={'type':'datetime-local','step':1})
+
 class TaskForm(f.ModelForm):
     class Meta:
         model=Task
         fields=['title','description','due_date','status']
         widgets={'due_date':day()}
+
+class NoteForm(f.ModelForm):
+    class Meta:
+        model=Note
+        fields=['title','body','note_date']
+        labels={'title':'Заголовок'}
+        widgets={'note_date':day()}
+
+class EventForm(f.ModelForm):
+    class Meta:
+        model=Event
+        fields=['title','starts_at','ends_at','location']
+        widgets={'starts_at':clock(),'ends_at':clock(),'location':f.TextInput()}
+    def clean(self):
+        data=super().clean()
+        for k in ('starts_at','ends_at'):
+            t=data.get(k)
+            if t and (t.tzinfo or t.microsecond):
+                self.add_error(k,'Укажите время UTC с точностью до секунды.')
+        if data.get('ends_at') and data.get('starts_at') and data['ends_at']<=data['starts_at']:
+            self.add_error('ends_at','Окончание должно быть позже начала.')
+        return data
+
+FORMS={'task':TaskForm,'event':EventForm,'note':NoteForm}
