@@ -1,4 +1,5 @@
 from datetime import datetime,date,timedelta
+from calendar import Calendar
 from django.db import connection,transaction
 from django.shortcuts import get_object_or_404
 from .models import User,Task,Event,Note,TYPES
@@ -56,3 +57,24 @@ def listing(user,day,q,status,all_dates=False):
             obj.day=getattr(obj,'due_date',None) or getattr(obj,'note_date',None) or obj.starts_at.date()
             rows.append(obj)
     return sorted(rows,key=lambda x:(x.day,x.kind,getattr(x,'starts_at',datetime.min),x.pk))
+
+def month(user,day):
+    start=day.replace(day=1)
+    end=(start+timedelta(days=32)).replace(day=1)
+    occupied=set()
+    for model,key in [(Task,'due_date'),(Note,'note_date')]:
+        occupied.update(model.objects.filter(user=user,**{key+'__gte':start,key+'__lt':end}).values_list(key,flat=True))
+    for e in events(user,start,end):
+        d=max(start,e.starts_at.date())
+        while d<end and datetime.combine(d,datetime.min.time())<e.ends_at:
+            occupied.add(d)
+            d+=timedelta(days=1)
+    return dict(days=list(Calendar().itermonthdates(day.year,day.month)),occupied=occupied,
+                prev=start-timedelta(days=1),following=end)
+
+def analytics(user,a,b):
+    total,done=sql('SELECT total,done FROM v_task_stats WHERE user_id=%s',user.id)[0]
+    top=sql("""SELECT due_date,count(*),sum(status='done'),round(100.0*sum(status='done')/count(*),2)
+    FROM tasks WHERE user_id=%s AND due_date BETWEEN %s AND %s GROUP BY due_date
+    ORDER BY count(*) DESC,due_date LIMIT 5""",user.id,a,b)
+    return dict(total=total,done=done,rate=round(100*done/total,2) if total else 0,top=top)

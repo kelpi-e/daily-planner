@@ -1,12 +1,14 @@
 from datetime import date,datetime,timedelta
+from django.conf import settings
 from django.contrib import auth,messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import Http404
 from django.db import IntegrityError,transaction
 from django.http import HttpResponse
 from django.shortcuts import render,redirect
-from django.urls import path
+from django.urls import path,re_path
 from django.views.decorators.http import require_POST,require_http_methods
+from django.views.static import serve
 from .forms import FORMS,Login,Registration
 from . import service as s
 
@@ -48,12 +50,18 @@ def parse(value,default):
         raise Http404
 
 @login_required
-def home(r):
+def home(r,screen='list'):
     today=s.today()
     day=parse(r.GET.get('day'),today)
-    rows=s.listing(r.user,day,'','',False)
-    return page(r,'list',day=day,today=today,rows=rows,
-        yesterday=day-timedelta(days=1),tomorrow=day+timedelta(days=1))
+    state=r.GET.get('status','')
+    q=r.GET.get('q','').strip()
+    if state not in ('','active','done'):
+        raise Http404
+    all_dates=r.GET.get('scope')=='all'
+    rows=s.listing(r.user,day,q,state,all_dates)
+    return page(r,screen,day=day,today=today,q=q,status=state,all_dates=all_dates,
+        rows=rows,yesterday=day-timedelta(days=1),tomorrow=day+timedelta(days=1),
+        **s.month(r.user,day),**s.analytics(r.user,day.replace(day=1),day))
 
 labels={'task':'Задача','event':'Событие','note':'Заметка'}
 
@@ -104,8 +112,9 @@ def status(r,pk):
     return redirect('/?day='+str(parse(r.POST.get('day'),s.today())))
 
 urlpatterns=[
- path('',home),
+ path('',home),path('calendar/',home,{'screen':'calendar'}),
  path('login/',access),path('register/',access,{'signup':True}),path('logout/',leave),
  path('new/<str:kind>/',edit),path('edit/<str:kind>/<int:pk>/',edit),
  path('delete/<str:kind>/<int:pk>/',delete),path('status/<int:pk>/',status),
+ re_path(r'^assets/(?P<path>[a-z]+\.(?:css|js|svg))$',serve,{'document_root':settings.BASE/'assets'}),
 ]
