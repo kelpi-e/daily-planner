@@ -1,0 +1,55 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ежедневник</title><link rel="stylesheet" href="/assets/style.css"><script defer src="/assets/app.js"></script></head>
+<body><svg style="display:none"><symbol id="book" viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 3v18m4-11 2 2 4-5"/></symbol><symbol id="list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 5l1 1 2-2M3 11l1 1 2-2M3 17l1 1 2-2"/></symbol><symbol id="calendar" viewBox="0 0 24 24"><path d="M4 5h16q1 0 1 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 1-2M7 3v4m10-4v4M3 10h18m-13 5h1m3 0h1m3 0h1"/></symbol><symbol id="stats" viewBox="0 0 24 24"><path d="M4 20V10m7 10V4m7 16v-7"/></symbol><symbol id="export" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol><symbol id="help" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3q-1 .4-1 2m0 3h.1"/></symbol><symbol id="admin" viewBox="0 0 24 24"><path d="M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6"/></symbol><symbol id="logout" viewBox="0 0 24 24"><path d="M9 3H3v18h6m-2-9h14m-5-5 5 5-5 5"/></symbol><symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol><symbol id="prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol><symbol id="search" viewBox="0 0 24 24"><path d="M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0m-2 6 6 6"/></symbol><symbol id="task" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></symbol><symbol id="event" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2"/></symbol><symbol id="note" viewBox="0 0 24 24"><path d="M4 3h16v12l-6 6H4zM14 21v-6h6M8 8h8m-8 4h4"/></symbol><symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 6"/></symbol><symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol></svg>
+{% if screen == 'auth' %}
+<main class="auth card"><div class="brand"><svg aria-hidden="true"><use href="#book"/></svg>Ежедневник</div>
+<h1>{% if signup %}Регистрация{% else %}Вход{% endif %}</h1>
+<form method="post">{% csrf_token %}{{ form.as_p }}
+<button class="primary wide">{% if signup %}Создать аккаунт{% else %}Войти{% endif %}</button></form>
+{% if signup %}<a href="/login/">Уже есть аккаунт? Войти</a>{% else %}<a href="/register/">Зарегистрироваться</a>{% endif %}</main>
+{% else %}
+<div class="shell"><aside><a class="brand" href="/"><svg aria-hidden="true"><use href="#book"/></svg>Ежедневник</a>
+<nav><a href="/{% if day %}?day={{ day|date:"Y-m-d" }}{% endif %}" class="{% if screen == 'list' %}chosen{% endif %}"><svg aria-hidden="true"><use href="#list"/></svg><span>Записи</span></a>
+<a href="/calendar/{% if day %}?day={{ day|date:"Y-m-d" }}{% endif %}" class="{% if screen == 'calendar' %}chosen{% endif %}"><svg aria-hidden="true"><use href="#calendar"/></svg><span>Календарь</span></a>
+<a href="/stats/" class="{% if screen == 'stats' %}chosen{% endif %}"><svg aria-hidden="true"><use href="#stats"/></svg><span>Статистика</span></a>
+<a href="/export/" class="{% if screen == 'export' %}chosen{% endif %}"><svg aria-hidden="true"><use href="#export"/></svg><span>Выгрузить JSON</span></a>
+<a href="/help/" class="{% if screen == 'help' %}chosen{% endif %}"><svg aria-hidden="true"><use href="#help"/></svg><span>Справка</span></a>
+{% if user.role_id == 2 %}<a href="/admin/" class="{% if screen == 'admin' %}chosen{% endif %}"><svg aria-hidden="true"><use href="#admin"/></svg><span>Управление</span></a>{% endif %}</nav>
+<form method="post" action="/logout/" class="user">{% csrf_token %}<b>{{ user.email|first|upper }}</b><span>{{ user.email }}</span><button aria-label="Выйти" title="Выйти"><svg aria-hidden="true"><use href="#logout"/></svg></button></form></aside>
+<main>
+{% for msg in messages %}<p class="notice" role="status">{{ msg }}</p>{% endfor %}
+{% if screen == 'list' or screen == 'calendar' %}
+<header><h1>{% if screen == 'list' %}Мои записи{% else %}Календарь{% endif %}</h1><button id="add" class="primary"><svg aria-hidden="true"><use href="#plus"/></svg>Добавить</button></header>
+<dialog><header><h2>Новая запись</h2><button aria-label="Закрыть" id="close"><svg aria-hidden="true"><use href="#close"/></svg></button></header>
+<a class="option" href="/new/task/?day={{ day|date:'Y-m-d' }}"><b class="task"><svg aria-hidden="true"><use href="#task"/></svg></b>Задача</a><a class="option" href="/new/event/?day={{ day|date:'Y-m-d' }}"><b class="event"><svg aria-hidden="true"><use href="#event"/></svg></b>Событие</a><a class="option" href="/new/note/?day={{ day|date:'Y-m-d' }}"><b class="note"><svg aria-hidden="true"><use href="#note"/></svg></b>Заметка</a></dialog>
+<div class="layout {{ screen }}">
+<section class="feed">
+<div class="datebar"><h2>{% if all_dates %}Все даты{% else %}{{ day|date:"j E" }}<small>{{ day|date:"l" }}</small>{% endif %}</h2>
+<a href="?day={{ yesterday|date:'Y-m-d' }}" aria-label="Предыдущий день"><svg aria-hidden="true"><use href="#prev"/></svg></a><a href="?day={{ today|date:'Y-m-d' }}">Сегодня</a><a href="?day={{ tomorrow|date:'Y-m-d' }}" aria-label="Следующий день"><svg aria-hidden="true"><use href="#next"/></svg></a></div>
+<form class="search"><input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><div><svg aria-hidden="true"><use href="#search"/></svg><input type="search" aria-label="Поиск" name="q" value="{{ q }}" placeholder="Поиск по записям"></div>
+<select aria-label="Период поиска" name="scope"><option value="">За день</option><option value="all" {% if all_dates %}selected{% endif %}>Все даты</option></select>
+<button aria-label="Найти"><svg aria-hidden="true"><use href="#next"/></svg></button>
+<div class="tabs"><button name="status" value="" class="{% if not status %}chosen{% endif %}">Все</button><button name="status" value="active" class="{% if status == 'active' %}chosen{% endif %}">Активные</button><button name="status" value="done" class="{% if status == 'done' %}chosen{% endif %}">Выполненные</button></div></form>
+{% for x in rows %}<article class="card">
+{% if x.kind == 'task' %}<form action="/status/{{ x.pk }}/" method="post">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><button class="toggle {{ x.status }}" aria-label="{% if x.status == 'done' %}Вернуть в работу{% else %}Завершить{% endif %}" name="status" value="{% if x.status == 'done' %}active{% else %}done{% endif %}"><svg aria-hidden="true"><use href="#check"/></svg></button></form>
+{% else %}<b class="{{ x.kind }}"><svg aria-hidden="true"><use href="#{{ x.kind }}"/></svg></b>{% endif %}
+<a class="entry" href="/edit/{{ x.kind }}/{{ x.pk }}/?day={{ day|date:'Y-m-d' }}"><small class="{{ x.kind }}">{% if x.kind == 'task' %}Задача · {{ x.get_status_display }}{% elif x.kind == 'note' %}Заметка{% else %}Событие · {{ x.starts_at|date:'H:i' }} – {% if x.starts_at.date != x.ends_at.date %}{{ x.ends_at|date:'d.m' }} {% endif %}{{ x.ends_at|date:'H:i' }} UTC{% endif %}{% if all_dates %} · {{ x.day|date:'d.m.Y' }}{% endif %}</small>
+<strong class="{{ x.status }}">{{ x.title }}</strong><span>{{ x.description }}{{ x.location }}{{ x.body }}</span></a><svg aria-hidden="true"><use href="#next"/></svg></article>
+{% empty %}<div class="empty card"><img src="/assets/paper.svg" alt=""><h2>{% if q or status %}Ничего не найдено{% else %}Пока нет записей{% endif %}</h2>
+{% if q or status %}<a href="?day={{ day|date:'Y-m-d' }}">Сбросить фильтры</a>{% else %}<p>Добавьте задачу, событие или заметку</p>{% endif %}</div>{% endfor %}
+</section>
+<section class="side"><div class="card month"><header><a aria-label="Предыдущий месяц" href="?day={{ prev|date:'Y-m-01' }}"><svg aria-hidden="true"><use href="#prev"/></svg></a><h3>{{ day|date:'F Y'|capfirst }}</h3><a aria-label="Следующий месяц" href="?day={{ following|date:'Y-m-d' }}"><svg aria-hidden="true"><use href="#next"/></svg></a></header>
+<div class="grid"><small>Пн</small><small>Вт</small><small>Ср</small><small>Чт</small><small>Пт</small><small>Сб</small><small>Вс</small>
+{% for d in days %}<a href="?day={{ d|date:'Y-m-d' }}" aria-label="{{ d|date:'j E Y' }}{% if d in occupied %}, есть записи{% endif %}" class="{% if d.month != day.month %}out {% endif %}{% if d == today %}now {% endif %}{% if d == day %}selected {% endif %}{% if d in occupied %}busy{% endif %}">{{ d.day }}</a>{% endfor %}</div></div>
+<a class="progress card" href="/stats/"><header><h3>Выполнено задач</h3><strong>{{ done }} из {{ total }}</strong></header><progress max="100" value="{{ rate|stringformat:'f' }}"></progress></a></section></div>
+{% elif screen == 'edit' %}
+<div class="panel card"><header><h1>{{ label }}</h1><a aria-label="Закрыть" href="/?day={{ day|date:'Y-m-d' }}"><svg aria-hidden="true"><use href="#close"/></svg></a></header>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="primary">Сохранить</button> <a href="/?day={{ day|date:'Y-m-d' }}">Отмена</a></form>
+{% if obj %}<form class="remove" method="post" action="/delete/{{ kind }}/{{ obj.pk }}/">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><button>Удалить</button></form>{% endif %}</div>
+{% elif screen == 'help' %}<h1>Справка</h1><div class="panel card">{{ info|linebreaks }}</div>
+{% elif screen == 'stats' %}<h1>Статистика</h1><section class="panel card"><h2>За всё время</h2><p>Выполнено {{ done }} из {{ total }} задач · {{ rate }} %</p>
+<h2>До пяти самых загруженных дней</h2><form><p><label>С<input type="date" name="start" value="{{ a|date:'Y-m-d' }}" required></label></p><p><label>По<input type="date" name="end" value="{{ b|date:'Y-m-d' }}" required></label></p><button class="primary">Показать</button></form>
+{% for date,n,k,p in top %}<p>{{ date }} · {{ k }} из {{ n }} · {{ p }} %</p>{% empty %}<p>Нет задач за период</p>{% endfor %}</section>
+{% elif screen == 'admin' %}<h1>Управление</h1><section class="panel card"><h2>Пользователи</h2>{% for u in users %}<form method="post">{% csrf_token %}{{ u.email }} <button name="account" value="{{ u.pk }}">{% if u.is_active %}Заблокировать{% else %}Разблокировать{% endif %}</button></form>{% endfor %}
+<h2>Сводка</h2><form method="post">{% csrf_token %}<button name="report">Обновить</button></form>{% for x in reports %}<p>{{ x.report_date }} · Пользователей {{ x.users_count }}, выполнено {{ x.done_count }} из {{ x.tasks_count }} задач, событий {{ x.events_count }}, заметок {{ x.notes_count }}</p>{% endfor %}
+<form method="post">{% csrf_token %}<label>Справка<textarea name="info" required minlength="1000">{{ info }}</textarea></label><button class="primary">Сохранить</button></form></section>{% endif %}
+</main></div>{% endif %}</body></html>
