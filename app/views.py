@@ -2,15 +2,22 @@ from datetime import date,datetime,timedelta
 from django.conf import settings
 from django.contrib import auth,messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import Http404
-from django.db import IntegrityError,transaction
+from django.core.exceptions import Http404,PermissionDenied
+from django.db import IntegrityError,OperationalError,transaction
 from django.http import HttpResponse
 from django.shortcuts import render,redirect
 from django.urls import path,re_path
+from django.utils.deprecation import MiddlewareMixin
 from django.views.decorators.http import require_POST,require_http_methods
 from django.views.static import serve
 from .forms import FORMS,Login,Registration
+from .models import User,Daily
 from . import service as s
+
+class Errors(MiddlewareMixin):
+    def process_exception(self,request,exception):
+        if isinstance(exception,OperationalError) and 'locked' in str(exception):
+            return HttpResponse('База временно занята. Повторите операцию.',status=503)
 
 def page(r,screen,**data):
     return render(r,'main.html',dict(screen=screen,**data))
@@ -111,10 +118,36 @@ def status(r,pk):
     s.set_status(r.user,pk,value)
     return redirect('/?day='+str(parse(r.POST.get('day'),s.today())))
 
+helpfile=settings.DATA/'help.txt'
+def text():
+    return (helpfile if helpfile.exists() else settings.BASE/'help.txt').read_text(encoding='utf-8-sig')
+
+@login_required
+def admin(r):
+    if r.user.role_id!=2:
+        raise PermissionDenied
+    if r.method=='POST':
+        if 'account' in r.POST:
+            if not r.POST['account'].isdigit():
+                return HttpResponse(status=400)
+            s.block(r.user,int(r.POST['account']))
+        elif 'report' in r.POST:
+            s.daily_report()
+        elif len(r.POST.get('info','').strip())>=1000:
+            tmp=helpfile.with_suffix('.tmp')
+            tmp.write_text(r.POST['info'].strip(),encoding='utf8')
+            tmp.replace(helpfile)
+        else:
+            return HttpResponse('Минимальный объём справки — 1000 символов.',status=400)
+        return redirect('/admin/')
+    return page(r,'admin',users=User.objects.filter(role_id=1),info=text(),
+                reports=Daily.objects.order_by('-report_date'))
+
 urlpatterns=[
  path('',home),path('calendar/',home,{'screen':'calendar'}),
  path('login/',access),path('register/',access,{'signup':True}),path('logout/',leave),
  path('new/<str:kind>/',edit),path('edit/<str:kind>/<int:pk>/',edit),
  path('delete/<str:kind>/<int:pk>/',delete),path('status/<int:pk>/',status),
+ path('admin/',admin),
  re_path(r'^assets/(?P<path>[a-z]+\.(?:css|js|svg))$',serve,{'document_root':settings.BASE/'assets'}),
 ]

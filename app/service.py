@@ -2,7 +2,8 @@ from datetime import datetime,date,timedelta
 from calendar import Calendar
 from django.db import connection,transaction
 from django.shortcuts import get_object_or_404
-from .models import User,Task,Event,Note,TYPES
+from django.core.exceptions import PermissionDenied
+from .models import User,Task,Event,Note,Daily,TYPES
 
 def today():
     from datetime import UTC
@@ -78,3 +79,23 @@ def analytics(user,a,b):
     FROM tasks WHERE user_id=%s AND due_date BETWEEN %s AND %s GROUP BY due_date
     ORDER BY count(*) DESC,due_date LIMIT 5""",user.id,a,b)
     return dict(total=total,done=done,rate=round(100*done/total,2) if total else 0,top=top)
+
+@transaction.atomic
+def daily_report():
+    return Daily.objects.update_or_create(report_date=today(),defaults=dict(
+        users_count=User.objects.filter(is_active=True).count(),tasks_count=Task.objects.count(),
+        done_count=Task.objects.filter(status='done').count(),events_count=Event.objects.count(),
+        notes_count=Note.objects.count()))[0]
+
+@transaction.atomic
+def block(actor,pk):
+    if actor.role_id!=2:
+        raise PermissionDenied
+    u=get_object_or_404(User,pk=pk,role_id=1)
+    u.is_active=not u.is_active
+    u.save(update_fields=['is_active'])
+    if not u.is_active:
+        from django.contrib.sessions.models import Session
+        for session in Session.objects.iterator():
+            if session.get_decoded().get('_auth_user_id')==str(pk):
+                session.delete()
