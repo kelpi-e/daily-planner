@@ -4,7 +4,7 @@ from django.contrib import auth,messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import Http404,PermissionDenied
 from django.db import IntegrityError,OperationalError,transaction
-from django.http import HttpResponse
+from django.http import HttpResponse,JsonResponse
 from django.shortcuts import render,redirect
 from django.urls import path,re_path
 from django.utils.deprecation import MiddlewareMixin
@@ -118,6 +118,19 @@ def status(r,pk):
     s.set_status(r.user,pk,value)
     return redirect('/?day='+str(parse(r.POST.get('day'),s.today())))
 
+@login_required
+def download(r):
+    res=JsonResponse(s.export(r.user),json_dumps_params={'ensure_ascii':False,'indent':2})
+    res['Content-Disposition']='attachment; filename="diary.json"'
+    res['Cache-Control']='no-store'
+    return res
+
+@login_required
+def stats(r):
+    b=parse(r.GET.get('end'),s.today())
+    a=parse(r.GET.get('start'),b.replace(day=1))
+    return page(r,'stats',a=a,b=b,**s.analytics(r.user,a,b))
+
 helpfile=settings.DATA/'help.txt'
 def text():
     return (helpfile if helpfile.exists() else settings.BASE/'help.txt').read_text(encoding='utf-8-sig')
@@ -148,6 +161,6 @@ urlpatterns=[
  path('login/',access),path('register/',access,{'signup':True}),path('logout/',leave),
  path('new/<str:kind>/',edit),path('edit/<str:kind>/<int:pk>/',edit),
  path('delete/<str:kind>/<int:pk>/',delete),path('status/<int:pk>/',status),
- path('admin/',admin),
+ path('export/',download),path('stats/',stats),path('admin/',admin),
  re_path(r'^assets/(?P<path>[a-z]+\.(?:css|js|svg))$',serve,{'document_root':settings.BASE/'assets'}),
 ]

@@ -1,5 +1,6 @@
 from datetime import datetime,date,timedelta
 from calendar import Calendar
+import sqlite3
 from django.db import connection,transaction
 from django.shortcuts import get_object_or_404
 from django.core.exceptions import PermissionDenied
@@ -81,6 +82,10 @@ def analytics(user,a,b):
     return dict(total=total,done=done,rate=round(100*done/total,2) if total else 0,top=top)
 
 @transaction.atomic
+def export(user):
+    return {m._meta.db_table:list(m.objects.filter(user=user).order_by('id').values()) for m in TYPES.values()}
+
+@transaction.atomic
 def daily_report():
     return Daily.objects.update_or_create(report_date=today(),defaults=dict(
         users_count=User.objects.filter(is_active=True).count(),tasks_count=Task.objects.count(),
@@ -99,3 +104,9 @@ def block(actor,pk):
         for session in Session.objects.iterator():
             if session.get_decoded().get('_auth_user_id')==str(pk):
                 session.delete()
+
+def backup(path):
+    connection.ensure_connection()
+    with sqlite3.connect(path) as dest:
+        connection.connection.backup(dest)
+    dest.close()
