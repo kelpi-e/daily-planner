@@ -1,0 +1,17 @@
+name: sfedu-diary
+services:
+  diary:
+    build: .
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - diary_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import ssl,urllib.request; assert urllib.request.urlopen('https://127.0.0.1:8443/login/',context=ssl._create_unverified_context(),timeout=3).status==200"]
+      interval: 15s
+      start_period: 12s
+      start_interval: 2s
+      timeout: 5s
+      retries: 4
+volumes:
+  diary_data:

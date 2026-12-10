@@ -1,0 +1,13 @@
+*
+!requirements.txt
+!app/
+!app/**
+!assets/
+!assets/**
+!server.py
+!diary_service.py
+!manage.py
+!help.txt
+**/__pycache__/
+!wheels/
+!wheels/*.whl
