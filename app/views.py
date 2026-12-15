@@ -2,16 +2,16 @@ from datetime import date,datetime,timedelta
 from django.conf import settings
 from django.contrib import auth,messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import Http404,PermissionDenied
 from django.db import IntegrityError,OperationalError,transaction
-from django.http import HttpResponse,JsonResponse
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponse,Http404,JsonResponse
 from django.shortcuts import render,redirect
 from django.urls import path,re_path
 from django.utils.deprecation import MiddlewareMixin
 from django.views.decorators.http import require_POST,require_http_methods
 from django.views.static import serve
 from .forms import FORMS,Login,Registration
-from .models import User,Daily
+from .models import User,Event,Daily
 from . import service as s
 
 class Errors(MiddlewareMixin):
@@ -136,6 +136,10 @@ def text():
     return (helpfile if helpfile.exists() else settings.BASE/'help.txt').read_text(encoding='utf-8-sig')
 
 @login_required
+def help_page(r):
+    return page(r,'help',info=text())
+
+@login_required
 def admin(r):
     if r.user.role_id!=2:
         raise PermissionDenied
@@ -161,6 +165,5 @@ urlpatterns=[
  path('login/',access),path('register/',access,{'signup':True}),path('logout/',leave),
  path('new/<str:kind>/',edit),path('edit/<str:kind>/<int:pk>/',edit),
  path('delete/<str:kind>/<int:pk>/',delete),path('status/<int:pk>/',status),
- path('export/',download),path('stats/',stats),path('admin/',admin),
- re_path(r'^assets/(?P<path>[a-z]+\.(?:css|js|svg))$',serve,{'document_root':settings.BASE/'assets'}),
-]
+ path('export/',download),path('stats/',stats),path('admin/',admin),path('help/',help_page),
+ re_path(r'^assets/(?P<path>[a-z]+\.(?:css|js|svg))$',serve,{'document_root':settings.BASE/'assets'})]
