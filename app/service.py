@@ -35,27 +35,34 @@ def sql(query,*args):
 def events(user,start,end):
     return Event.objects.filter(user=user,starts_at__lt=end,ends_at__gt=start)
 
-def listing(user,day,q,status,all_dates=False):
+def listing(user,day,q,status,all_dates=False,kind_filter="",end=None):
+    current=today()
+    end=end or day
     ids=None
     if q:
         ids=sql("""SELECT kind,id FROM v_entries WHERE user_id=%s AND
         (instr(fold(title),fold(%s))>0 OR instr(fold(body),fold(%s))>0)""",user.pk,q,q)
     rows=[]
     for kind,model in TYPES.items():
-        if status and kind!='task':
+        if (kind_filter and kind!=kind_filter) or (status and kind!='task'):
             continue
         qs=model.objects.filter(user=user)
-        if status:
+        if status=='overdue':
+            qs=qs.filter(status='active',due_date__lt=current)
+        elif status:
             qs=qs.filter(status=status)
         if not all_dates:
             if kind=='event':
-                qs=events(user,day,day+timedelta(days=1))
+                qs=events(user,day,end+timedelta(days=1))
             else:
-                qs=qs.filter(**{('due_date' if kind=='task' else 'note_date'):day})
+                qs=qs.filter(**{('due_date' if kind=='task' else 'note_date')+'__range':(day,end)})
         if ids is not None:
             qs=qs.filter(pk__in=[i for k,i in ids if k==kind])
         for obj in qs:
             obj.kind=kind
+            obj.overdue=kind=='task' and obj.status=='active' and obj.due_date<current
+            if obj.overdue:
+                obj.late_days=(current-obj.due_date).days
             obj.day=getattr(obj,'due_date',None) or getattr(obj,'note_date',None) or obj.starts_at.date()
             rows.append(obj)
     return sorted(rows,key=lambda x:(x.day,x.kind,getattr(x,'starts_at',datetime.min),x.pk))
@@ -75,11 +82,12 @@ def month(user,day):
                 prev=start-timedelta(days=1),following=end)
 
 def analytics(user,a,b):
-    total,done=sql('SELECT total,done FROM v_task_stats WHERE user_id=%s',user.id)[0]
+    total,done=sql("""SELECT count(*),coalesce(sum(status='done'),0)
+        FROM tasks WHERE user_id=%s AND due_date BETWEEN %s AND %s""",user.id,a,b)[0]
     top=sql("""SELECT due_date,count(*),sum(status='done'),round(100.0*sum(status='done')/count(*),2)
     FROM tasks WHERE user_id=%s AND due_date BETWEEN %s AND %s GROUP BY due_date
     ORDER BY count(*) DESC,due_date LIMIT 5""",user.id,a,b)
-    return dict(total=total,done=done,rate=round(100*done/total,2) if total else 0,top=top)
+    return dict(total=total,done=done,remaining=total-done,rate=round(100*done/total,2) if total else 0,top=top)
 
 @transaction.atomic
 def export(user):

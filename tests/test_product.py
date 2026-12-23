@@ -366,3 +366,42 @@ class Admin(Base):
             self.post('/admin/',info='Справка '*150+'<b>текст</b>')
             self.assertContains(self.get('/help/'),'&lt;b&gt;')
 
+
+
+class PlannerFilters(Base):
+    @patch('app.service.today',return_value=D)
+    def test_overdue(self,clock):
+        late=self.add(due_date=D-timedelta(days=1))
+        self.add()
+        self.add(status='done',due_date=D-timedelta(days=2))
+        self.add(user=self.b,due_date=D-timedelta(days=1))
+        url='/?status=overdue&partial=1'
+        result=self.get(url)
+        self.assertContains(result,'Просрочена на 1 дн.')
+        self.assertContains(result,'<article',count=1)
+        response=self.post(f'/status/{late.pk}/?calendar=1',status='done',
+                           return_query='scope=all&status=overdue')
+        self.assertEqual(response.url,'/calendar/?scope=all&status=overdue')
+        self.assertNotContains(self.get(url),'<article')
+        s.set_status(self.a,late.pk,'active')
+        self.assertContains(self.get(url),'<article')
+
+    def test_period(self):
+        self.add('event')
+        self.add('note')
+        self.add()
+        self.add(status='done',due_date=D+timedelta(days=1))
+        query='?scope=range&start=2028-02-29&end=2028-03-01'
+        self.assertContains(self.get('/'+query),'<article',count=4)
+        self.assertContains(self.get('/'+query+'&kind=note&q=тест&partial=1'),'<article',count=1)
+        self.assertContains(self.get('/'+query+'&kind=event&start=2028-03-01'),'Сбор')
+        self.assertContains(self.get('/stats/'+query+'&end=2028-02-29'),'Выполнено 0 из 1 задач')
+        self.assertEqual(self.get('/'+query+'&end=2028-02-28').status_code,400)
+
+    def test_metrics(self):
+        url='/admin/?metrics=1'
+        self.assertEqual(self.get(url).status_code,403)
+        self.client.force_login(self.root)
+        data=self.get(url).json()
+        self.assertEqual(data['users'],3)
+        self.assertGreater(self.get(url).json()['requests'],data['requests'])

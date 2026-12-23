@@ -3,7 +3,7 @@ import os,sys,datetime,platform,sqlite3,subprocess
 import django
 out=Path('results')
 out.mkdir(exist_ok=True)
-groups={'product':'Forms Access Records Calendar Database Reports Admin',
+groups={'product':'Forms Access Records Calendar Database Reports Admin PlannerFilters',
         'sql':'Insert Update Stats Recovery'}
 failed=[]
 for module,names in groups.items():

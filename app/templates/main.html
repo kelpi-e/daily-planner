@@ -23,19 +23,17 @@
 <a class="option" href="/new/task/?day={{ day|date:'Y-m-d' }}"><b class="task"><svg aria-hidden="true"><use href="#task"/></svg></b>Задача</a><a class="option" href="/new/event/?day={{ day|date:'Y-m-d' }}"><b class="event"><svg aria-hidden="true"><use href="#event"/></svg></b>Событие</a><a class="option" href="/new/note/?day={{ day|date:'Y-m-d' }}"><b class="note"><svg aria-hidden="true"><use href="#note"/></svg></b>Заметка</a></dialog>
 <div class="layout {{ screen }}">
 <section class="feed">
-<div class="datebar"><h2>{% if all_dates %}Все даты{% else %}{{ day|date:"j E" }}<small>{{ day|date:"l" }}</small>{% endif %}</h2>
-<a href="?day={{ yesterday|date:'Y-m-d' }}" aria-label="Предыдущий день"><svg aria-hidden="true"><use href="#prev"/></svg></a><a href="?day={{ today|date:'Y-m-d' }}">Сегодня</a><a href="?day={{ tomorrow|date:'Y-m-d' }}" aria-label="Следующий день"><svg aria-hidden="true"><use href="#next"/></svg></a></div>
+<div class="datebar"><h2>{% if period %}{{ a|date:"d.m.Y" }} – {{ b|date:"d.m.Y" }}{% elif all_dates %}Все даты{% else %}{{ day|date:"j E" }}<small>{{ day|date:"l" }}</small>{% endif %}</h2>
+{% if not period and not all_dates %}<a href="?day={{ yesterday|date:'Y-m-d' }}" aria-label="Предыдущий день"><svg aria-hidden="true"><use href="#prev"/></svg></a><a href="?day={{ today|date:'Y-m-d' }}">Сегодня</a><a href="?day={{ tomorrow|date:'Y-m-d' }}" aria-label="Следующий день"><svg aria-hidden="true"><use href="#next"/></svg></a>{% endif %}</div>
 <form class="search"><input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><div><svg aria-hidden="true"><use href="#search"/></svg><input type="search" aria-label="Поиск" name="q" value="{{ q }}" placeholder="Поиск по записям"></div>
-<select aria-label="Период поиска" name="scope"><option value="">За день</option><option value="all" {% if all_dates %}selected{% endif %}>Все даты</option></select>
-<button aria-label="Найти"><svg aria-hidden="true"><use href="#next"/></svg></button>
-<div class="tabs"><button name="status" value="" class="{% if not status %}chosen{% endif %}">Все</button><button name="status" value="active" class="{% if status == 'active' %}chosen{% endif %}">Активные</button><button name="status" value="done" class="{% if status == 'done' %}chosen{% endif %}">Выполненные</button></div></form>
-{% for x in rows %}<article class="card">
-{% if x.kind == 'task' %}<form action="/status/{{ x.pk }}/" method="post">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><button class="toggle {{ x.status }}" aria-label="{% if x.status == 'done' %}Вернуть в работу{% else %}Завершить{% endif %}" name="status" value="{% if x.status == 'done' %}active{% else %}done{% endif %}"><svg aria-hidden="true"><use href="#check"/></svg></button></form>
-{% else %}<b class="{{ x.kind }}"><svg aria-hidden="true"><use href="#{{ x.kind }}"/></svg></b>{% endif %}
-<a class="entry" href="/edit/{{ x.kind }}/{{ x.pk }}/?day={{ day|date:'Y-m-d' }}"><small class="{{ x.kind }}">{% if x.kind == 'task' %}Задача · {{ x.get_status_display }}{% elif x.kind == 'note' %}Заметка{% else %}Событие · {{ x.starts_at|date:'H:i' }} – {% if x.starts_at.date != x.ends_at.date %}{{ x.ends_at|date:'d.m' }} {% endif %}{{ x.ends_at|date:'H:i' }} UTC{% endif %}{% if all_dates %} · {{ x.day|date:'d.m.Y' }}{% endif %}</small>
-<strong class="{{ x.status }}">{{ x.title }}</strong><span>{{ x.description }}{{ x.location }}{{ x.body }}</span></a><svg aria-hidden="true"><use href="#next"/></svg></article>
-{% empty %}<div class="empty card"><img src="/assets/paper.svg" alt=""><h2>{% if q or status %}Ничего не найдено{% else %}Пока нет записей{% endif %}</h2>
-{% if q or status %}<a href="?day={{ day|date:'Y-m-d' }}">Сбросить фильтры</a>{% else %}<p>Добавьте задачу, событие или заметку</p>{% endif %}</div>{% endfor %}
+<select name="kind" aria-label="Тип записи"><option value="">Все типы</option>
+<option value="task" {% if kind == 'task' %}selected{% endif %}>Задачи</option>
+<option value="event" {% if kind == 'event' %}selected{% endif %}>События</option>
+<option value="note" {% if kind == 'note' %}selected{% endif %}>Заметки</option></select>
+<select aria-label="Период поиска" name="scope"><option value="">За день</option><option value="all" {% if all_dates %}selected{% endif %}>Все даты</option><option value="range" {% if period %}selected{% endif %}>За период</option></select>
+<fieldset class="dates" {% if not period %}hidden disabled{% endif %}>{% include "dates.html" %}</fieldset>
+<div class="tabs" {% if kind == "note" or kind == "event" %}hidden{% endif %}><button name="status" value="" class="{% if not status %}chosen{% endif %}">Все</button><button name="status" value="active" class="{% if status == 'active' %}chosen{% endif %}">Активные</button><button name="status" value="done" class="{% if status == 'done' %}chosen{% endif %}">Выполненные</button><button name="status" value="overdue" data-today="{{ today|date:'Y-m-d' }}" class="{% if status == 'overdue' %}chosen{% endif %}">Просроченные</button></div></form>
+<div id="results" aria-live="polite">{% include "rows.html" %}</div>
 </section>
 <section class="side"><div class="card month"><header><a aria-label="Предыдущий месяц" href="?day={{ prev|date:'Y-m-01' }}"><svg aria-hidden="true"><use href="#prev"/></svg></a><h3>{{ day|date:'F Y'|capfirst }}</h3><a aria-label="Следующий месяц" href="?day={{ following|date:'Y-m-d' }}"><svg aria-hidden="true"><use href="#next"/></svg></a></header>
 <div class="grid"><small>Пн</small><small>Вт</small><small>Ср</small><small>Чт</small><small>Пт</small><small>Сб</small><small>Вс</small>
@@ -46,10 +44,34 @@
 <form method="post">{% csrf_token %}{{ form.as_p }}<button class="primary">Сохранить</button> <a href="/?day={{ day|date:'Y-m-d' }}">Отмена</a></form>
 {% if obj %}<form class="remove" method="post" action="/delete/{{ kind }}/{{ obj.pk }}/">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><button>Удалить</button></form>{% endif %}</div>
 {% elif screen == 'help' %}<h1>Справка</h1><div class="panel card">{{ info|linebreaks }}</div>
-{% elif screen == 'stats' %}<h1>Статистика</h1><section class="panel card"><h2>За всё время</h2><p>Выполнено {{ done }} из {{ total }} задач · {{ rate }} %</p>
-<h2>До пяти самых загруженных дней</h2><form><p><label>С<input type="date" name="start" value="{{ a|date:'Y-m-d' }}" required></label></p><p><label>По<input type="date" name="end" value="{{ b|date:'Y-m-d' }}" required></label></p><button class="primary">Показать</button></form>
-{% for date,n,k,p in top %}<p>{{ date }} · {{ k }} из {{ n }} · {{ p }} %</p>{% empty %}<p>Нет задач за период</p>{% endfor %}</section>
-{% elif screen == 'admin' %}<h1>Управление</h1><section class="panel card"><h2>Пользователи</h2>{% for u in users %}<form method="post">{% csrf_token %}{{ u.email }} <button name="account" value="{{ u.pk }}">{% if u.is_active %}Заблокировать{% else %}Разблокировать{% endif %}</button></form>{% endfor %}
+{% elif screen == 'stats' %}<h1>Статистика</h1>
+<form class="dates card" id="period">{% include "dates.html" %}
+<div id="picker" hidden>
+<header><button type="button" aria-label="Предыдущий месяц">‹</button><h3></h3><button type="button" aria-label="Следующий месяц">›</button></header>
+<div class="grid"></div><small aria-live="polite"></small></div></form>
+<div class="metrics">
+<div class="card">Всего задач<b>{{ total }}</b></div>
+<div class="card">Выполнено<b>{{ done }}</b></div>
+<div class="card">В работе<b>{{ remaining }}</b></div>
+</div>
+<div class="charts">
+<section class="card"><h2>Выполнение задач</h2>
+<div class="ring" style="--pct:{{ rate|stringformat:'f' }}%"><strong>{{ rate }} %</strong></div>
+<p>Выполнено {{ done }} из {{ total }} задач</p></section>
+<section class="card"><h2>Самые загруженные дни</h2>
+<p>Задачи по сроку · зелёным отмечены выполненные</p>
+{% for d,n,k,width,pct in bars %}
+<div class="barlabel"><b>{{ d|date:'d.m.Y' }}</b><span>{{ k }} из {{ n }}</span></div>
+<div class="bar" style="width:{{ width }}%"><div style="width:{{ pct|stringformat:'f' }}%"></div></div>
+{% empty %}<p>Нет задач за период</p>{% endfor %}</section></div>
+{% elif screen == 'admin' %}<h1>Управление</h1>
+<div class="metrics" id="monitor">
+<div class="card">Пользователей<b data-key="users">{{ metrics.users }}</b></div>
+<div class="card">CPU сервера<b data-key="cpu">{{ metrics.cpu }}</b></div>
+<div class="card">Запросов за минуту<b data-key="minute">{{ metrics.minute }}</b></div>
+<div class="card">С запуска<b data-key="requests">{{ metrics.requests }}</b></div></div>
+<p>CPU процесса в процентах одного ядра. Учитываются все HTTP-запросы, включая обновления панели каждые 5 секунд. <span id="health"></span></p>
+<section class="panel card"><h2>Пользователи</h2>{% for u in users %}<form method="post">{% csrf_token %}{{ u.email }} <button name="account" value="{{ u.pk }}">{% if u.is_active %}Заблокировать{% else %}Разблокировать{% endif %}</button></form>{% endfor %}
 <h2>Сводка</h2><form method="post">{% csrf_token %}<button name="report">Обновить</button></form>{% for x in reports %}<p>{{ x.report_date }} · Пользователей {{ x.users_count }}, выполнено {{ x.done_count }} из {{ x.tasks_count }} задач, событий {{ x.events_count }}, заметок {{ x.notes_count }}</p>{% endfor %}
 <form method="post">{% csrf_token %}<label>Справка<textarea name="info" required minlength="1000">{{ info }}</textarea></label><button class="primary">Сохранить</button></form></section>{% endif %}
 </main></div>{% endif %}</body></html>

@@ -14,7 +14,12 @@ from .forms import FORMS,Login,Registration
 from .models import User,Event,Daily
 from . import service as s
 
+from . import monitor
+
 class Errors(MiddlewareMixin):
+    def process_request(self,request):
+        monitor.record()
+
     def process_exception(self,request,exception):
         if isinstance(exception,OperationalError) and 'locked' in str(exception):
             return HttpResponse('База временно занята. Повторите операцию.',status=503)
@@ -62,13 +67,28 @@ def home(r,screen='list'):
     day=parse(r.GET.get('day'),today)
     state=r.GET.get('status','')
     q=r.GET.get('q','').strip()
-    if state not in ('','active','done'):
+    if state not in ('','active','done','overdue'):
         raise Http404
     all_dates=r.GET.get('scope')=='all'
-    rows=s.listing(r.user,day,q,state,all_dates)
+    if state=='overdue' and 'scope' not in r.GET:
+        all_dates=True
+    period=r.GET.get('scope')=='range'
+    kind=r.GET.get('kind','')
+    if kind and kind not in FORMS:
+        raise Http404
+    if kind in ('event','note'):
+        state=''
+    a=parse(r.GET.get('start'),day) if period else day
+    b=parse(r.GET.get('end'),a) if period else day
+    if b<a:
+        return HttpResponse('Дата окончания раньше начала периода.',status=400)
+    rows=s.listing(r.user,a,q,state,all_dates,kind,b)
+    if r.GET.get('partial'):
+        return render(r,'rows.html',dict(rows=rows,day=day,period=period,all_dates=all_dates,
+                    kind=kind,q=q,status=state))
     return page(r,screen,day=day,today=today,q=q,status=state,all_dates=all_dates,
-        rows=rows,yesterday=day-timedelta(days=1),tomorrow=day+timedelta(days=1),
-        **s.month(r.user,day),**s.analytics(r.user,day.replace(day=1),day))
+        rows=rows,period=period,a=a,b=b,kind=kind,yesterday=day-timedelta(days=1),tomorrow=day+timedelta(days=1),
+        **s.month(r.user,day),**s.analytics(r.user,date.min,date.max))
 
 labels={'task':'Задача','event':'Событие','note':'Заметка'}
 
@@ -115,8 +135,13 @@ def status(r,pk):
     value=r.POST.get('status')
     if value not in ('active','done'):
         return HttpResponse(status=400)
+    day=parse(r.POST.get('day'),s.today())
     s.set_status(r.user,pk,value)
-    return redirect('/?day='+str(parse(r.POST.get('day'),s.today())))
+    target='/calendar/' if r.GET.get('calendar') else '/'
+    if r.POST.get('return_query'):
+        from urllib.parse import urlencode,parse_qsl
+        return redirect(target+'?'+urlencode(parse_qsl(r.POST['return_query'])))
+    return redirect(target+'?day='+str(day))
 
 @login_required
 def download(r):
@@ -129,7 +154,13 @@ def download(r):
 def stats(r):
     b=parse(r.GET.get('end'),s.today())
     a=parse(r.GET.get('start'),b.replace(day=1))
-    return page(r,'stats',a=a,b=b,**s.analytics(r.user,a,b))
+    if b<a:
+        return HttpResponse('Дата окончания раньше начала периода.',status=400)
+    data=s.analytics(r.user,a,b)
+    peak=data['top'][0][1] if data['top'] else 1
+    bars=[(date.fromisoformat(d),n,k,round(n*100/peak),round(k*100/n,2))
+          for d,n,k,_ in data['top']]
+    return page(r,'stats',a=a,b=b,bars=bars,**data)
 
 helpfile=settings.DATA/'help.txt'
 def text():
@@ -157,7 +188,11 @@ def admin(r):
         else:
             return HttpResponse('Минимальный объём справки — 1000 символов.',status=400)
         return redirect('/admin/')
-    return page(r,'admin',users=User.objects.filter(role_id=1),info=text(),
+    metrics=monitor.snapshot()
+    metrics['users']=User.objects.count()
+    if r.GET.get('metrics'):
+        return JsonResponse(metrics,headers={'Cache-Control':'no-store'})
+    return page(r,'admin',metrics=metrics,users=User.objects.filter(role_id=1),info=text(),
                 reports=Daily.objects.order_by('-report_date'))
 
 urlpatterns=[
